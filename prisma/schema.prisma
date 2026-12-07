@@ -49,6 +49,7 @@ model Product {
   category   Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   items      OrderItem[]
 
+  @@unique([categoryId, nama])
   @@index([categoryId])
   @@map("products")
 }
@@ -83,4 +84,13 @@ model OrderItem {
   @@index([orderId])
   @@index([productId])
   @@map("order_items")
+}
+
+model RateLimit {
+  key         String   @id
+  count       Int
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+
+  @@index([windowStart])
+  @@map("rate_limits")
 }
