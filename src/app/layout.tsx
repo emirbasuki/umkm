@@ -1,17 +1,15 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Figtree } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const figtree = Figtree({
+  variable: "--font-figtree",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
+// Statis dan generik: build tidak boleh query DB. Toko menimpanya lewat generateMetadata.
 export const metadata: Metadata = {
   title: { default: "Toko Pastry", template: "%s | Toko Pastry" },
   description: "Toko Pastry: roti dan kue segar buatan sendiri.",
@@ -23,12 +21,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        {children}
-      </body>
+    <html lang="id" className={figtree.variable}>
+      <body className="font-sans antialiased">{children}</body>
     </html>
   );
 }

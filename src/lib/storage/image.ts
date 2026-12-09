@@ -31,16 +31,20 @@ export type FotoResult =
   | { ok: false; message: string };
 
 // MIME dan ekstensi dari browser diabaikan; hanya ukuran dan magic bytes.
-export async function validateFoto(file: File): Promise<FotoResult> {
-  if (file.size === 0 || file.size > MAX_FOTO_BYTES) {
-    return { ok: false, message: "Ukuran foto maksimal 2 MB." };
+export async function validateFoto(
+  file: File,
+  maxBytes: number = MAX_FOTO_BYTES,
+): Promise<FotoResult> {
+  const pesanUkuran = `Ukuran gambar maksimal ${Math.round(maxBytes / (1024 * 1024))} MB.`;
+  if (file.size === 0 || file.size > maxBytes) {
+    return { ok: false, message: pesanUkuran };
   }
   const buffer = Buffer.from(await file.arrayBuffer());
-  if (buffer.length === 0 || buffer.length > MAX_FOTO_BYTES) {
-    return { ok: false, message: "Ukuran foto maksimal 2 MB." };
+  if (buffer.length === 0 || buffer.length > maxBytes) {
+    return { ok: false, message: pesanUkuran };
   }
   const type = detectImageType(buffer);
-  if (!type) return { ok: false, message: "Format foto harus JPG, PNG, atau WEBP." };
+  if (!type) return { ok: false, message: "Format gambar harus JPG, PNG, atau WEBP." };
   return { ok: true, buffer, type };
 }
 
@@ -60,5 +64,63 @@ export async function processFoto(input: Buffer): Promise<ProcessedFoto> {
     return { ok: true, buffer, filename: `${randomUUID()}.webp`, contentType: "image/webp" };
   } catch {
     return { ok: false, message: "Foto tidak dapat dibaca." };
+  }
+}
+
+export type JenisGambar = "produk" | "logo" | "banner" | "qris";
+
+export type ProcessedGambar =
+  | { ok: true; buffer: Buffer; filename: string; contentType: "image/webp" | "image/png" }
+  | { ok: false; message: string };
+
+export const BANNER_LEBAR_MIN_PX = 800;
+export const QRIS_SISI_MIN_PX = 300;
+
+// Pipeline per jenis gambar. Selalu auto-rotate (EXIF) dan tanpa metadata di output.
+//  - produk: WEBP q80, sisi maks 1200
+//  - logo:   WEBP q90 (alpha dipertahankan), sisi maks 512
+//  - banner: WEBP q80, sisi maks 1920; ditolak bila lebar < 800
+//  - qris:   PNG lossless (agar kode tetap terbaca), diratakan ke putih, sisi maks 1200
+//            tanpa memperbesar; ditolak bila sisi terpendek < 300
+export async function processGambar(input: Buffer, jenis: JenisGambar): Promise<ProcessedGambar> {
+  if (jenis === "produk") return processFoto(input);
+  try {
+    const dasar = sharp(input, { limitInputPixels: 40_000_000 }).rotate();
+    // Dimensi setelah rotasi EXIF (orientasi 5-8 menukar lebar dan tinggi).
+    const meta = await sharp(input, { limitInputPixels: 40_000_000 }).metadata();
+    const tukar = (meta.orientation ?? 1) >= 5;
+    const lebar = (tukar ? meta.height : meta.width) ?? 0;
+    const tinggi = (tukar ? meta.width : meta.height) ?? 0;
+
+    if (jenis === "banner") {
+      if (lebar < BANNER_LEBAR_MIN_PX) {
+        return { ok: false, message: `Lebar banner minimal ${BANNER_LEBAR_MIN_PX} piksel.` };
+      }
+      const buffer = await dasar
+        .resize({ width: 1920, height: 1920, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 80 })
+        .toBuffer();
+      return { ok: true, buffer, filename: `${randomUUID()}.webp`, contentType: "image/webp" };
+    }
+
+    if (jenis === "logo") {
+      const buffer = await dasar
+        .resize({ width: 512, height: 512, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 90 })
+        .toBuffer();
+      return { ok: true, buffer, filename: `${randomUUID()}.webp`, contentType: "image/webp" };
+    }
+
+    if (Math.min(lebar, tinggi) < QRIS_SISI_MIN_PX) {
+      return { ok: false, message: `Gambar QRIS terlalu kecil (minimal ${QRIS_SISI_MIN_PX} piksel).` };
+    }
+    const buffer = await dasar
+      .flatten({ background: "#ffffff" })
+      .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    return { ok: true, buffer, filename: `${randomUUID()}.png`, contentType: "image/png" };
+  } catch {
+    return { ok: false, message: "Gambar tidak dapat dibaca." };
   }
 }

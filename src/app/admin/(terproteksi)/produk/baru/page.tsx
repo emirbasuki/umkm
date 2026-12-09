@@ -27,7 +27,7 @@ export default async function ProdukBaruPage() {
         <ProdukForm
           action={createProduk}
           kategori={kategori}
-          initial={{ nama: "", categoryId: "", harga: "", stok: "0", aktif: true }}
+          initial={{ nama: "", categoryId: "", deskripsi: "", harga: "", stok: "0", aktif: true }}
           submitLabel="Simpan produk"
         />
       )}

@@ -37,6 +37,7 @@ export default async function EditProdukPage({ params }: { params: Promise<{ id:
         initial={{
           nama: produk.nama,
           categoryId: String(produk.categoryId),
+          deskripsi: produk.deskripsi ?? "",
           harga: String(produk.harga),
           stok: String(produk.stok),
           aktif: produk.aktif,

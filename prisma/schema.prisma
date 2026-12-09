@@ -18,12 +18,14 @@ enum OrderStatus {
 }
 
 model User {
-  id           Int      @id @default(autoincrement())
-  nama         String
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id             Int      @id @default(autoincrement())
+  nama           String
+  email          String   @unique
+  passwordHash   String   @map("password_hash")
+  // Dinaikkan saat password diganti; sesi (JWT) dengan versi lama tidak berlaku lagi.
+  sessionVersion Int      @default(0) @map("session_version")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("users")
 }
@@ -31,6 +33,7 @@ model User {
 model Category {
   id       Int       @id @default(autoincrement())
   nama     String    @unique
+  slug     String    @unique
   products Product[]
 
   @@map("categories")
@@ -41,6 +44,7 @@ model Product {
   categoryId Int         @map("category_id")
   nama       String
   harga      Int
+  deskripsi  String?     @db.VarChar(150)
   stok       Int         @default(0)
   fotoUrl    String?     @map("foto_url")
   aktif      Boolean     @default(true)
@@ -93,4 +97,24 @@ model RateLimit {
 
   @@index([windowStart])
   @@map("rate_limits")
+}
+
+// Singleton: selalu satu baris dengan id = 1 (dijaga CHECK di migrasi).
+model PengaturanToko {
+  id               Int      @id @default(1)
+  namaToko         String?  @map("nama_toko") @db.VarChar(60)
+  alamatAmbil      String?  @map("alamat_ambil") @db.VarChar(200)
+  jamAmbil         String?  @map("jam_ambil") @db.VarChar(100)
+  whatsapp         String?  @db.VarChar(15)
+  bankNama         String?  @map("bank_nama") @db.VarChar(50)
+  bankNoRekening   String?  @map("bank_no_rekening") @db.VarChar(20)
+  bankAtasNama     String?  @map("bank_atas_nama") @db.VarChar(100)
+  qrisUrl          String?  @map("qris_url")
+  teksSetelahPesan String?  @map("teks_setelah_pesan") @db.VarChar(500)
+  logoUrl          String?  @map("logo_url")
+  bannerUrl        String?  @map("banner_url")
+  warnaAksen       String   @default("kerak") @map("warna_aksen") @db.VarChar(20)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("pengaturan_toko")
 }

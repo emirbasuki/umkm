@@ -13,8 +13,15 @@ export const authConfig = {
       if (nextUrl.pathname === "/admin/login") return true;
       return loggedIn;
     },
+    // Edge-safe: hanya menyalin versi sesi saat login (user hanya ada saat signIn).
+    // Update sesi dari klien tidak boleh mengubah sub/sv.
+    jwt({ token, user }) {
+      if (user) token.sv = user.sv ?? 0;
+      return token;
+    },
     session({ session, token }) {
       if (token.sub) session.user.id = token.sub;
+      session.sv = typeof token.sv === "number" ? token.sv : 0; // token lama tanpa sv dianggap versi 0
       return session;
     },
   },

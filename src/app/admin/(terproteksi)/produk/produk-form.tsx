@@ -6,10 +6,12 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Alert } from "@/components/ui/alert";
 import type { ActionState } from "@/lib/action-state";
 import { MAX_FOTO_BYTES } from "@/lib/storage/constants";
+import { MAX_DESKRIPSI } from "@/lib/validation/produk";
 
 type Initial = {
   nama: string;
   categoryId: string;
+  deskripsi: string;
   harga: string;
   stok: string;
   aktif: boolean;
@@ -34,6 +36,8 @@ export function ProdukForm({
   // React 19 mereset form setelah action; isi ulang dari state.values bila ada.
   const v = state.values;
   const [fotoError, setFotoError] = useState<string | null>(null);
+  // Terkendali agar penghitung karakter tidak ikut ter-reset oleh React setelah action.
+  const [deskripsi, setDeskripsi] = useState(v?.deskripsi ?? initial.deskripsi);
   const err = (n: string) => state.fieldErrors?.[n]?.[0];
 
   return (
@@ -55,6 +59,17 @@ export function ProdukForm({
           </option>
         ))}
       </Field>
+      <Field
+        name="deskripsi"
+        label="Deskripsi (opsional)"
+        as="textarea"
+        rows={3}
+        maxLength={MAX_DESKRIPSI}
+        value={deskripsi}
+        onChange={(e) => setDeskripsi(e.currentTarget.value)}
+        hint={`${deskripsi.length} dari ${MAX_DESKRIPSI} karakter. Tampil di kartu produk.`}
+        error={err("deskripsi")}
+      />
       <Field
         name="harga"
         label="Harga"

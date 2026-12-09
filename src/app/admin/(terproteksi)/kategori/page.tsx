@@ -40,6 +40,7 @@ export default async function KategoriPage() {
                 <div>
                   <p className="font-medium text-gray-900">{k.nama}</p>
                   <p className="text-sm text-gray-700">{k._count.products} produk</p>
+                  <p className="text-xs text-gray-700">Alamat: {k.slug}</p>
                 </div>
                 <div className="flex items-start gap-2">
                   <Link

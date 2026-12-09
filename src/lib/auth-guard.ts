@@ -11,10 +11,13 @@ export const getAdmin = cache(async (): Promise<Admin | null> => {
   const session = await auth();
   const rawId = session?.user?.id;
   if (!rawId || !/^\d+$/.test(rawId)) return null;
-  return prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: { id: Number(rawId) },
-    select: { id: true, nama: true },
+    select: { id: true, nama: true, sessionVersion: true },
   });
+  // Sesi dengan versi lama (mis. setelah password diganti di perangkat lain) tidak valid.
+  if (!user || user.sessionVersion !== (session.sv ?? 0)) return null;
+  return { id: user.id, nama: user.nama };
 });
 
 // Lapisan keamanan utama: panggil di baris pertama setiap server action,

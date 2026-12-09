@@ -3,22 +3,83 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* Token toko: latar dan teks tetap. Nilai aksen di bawah hanya bawaan;
+     toko menimpanya lewat style inline dari aksenCssVars() (preset berwhitelist). */
+  --latar: #f7f4ef;
+  --latar-luar: #efeae2;
+  --permukaan: #fffdf9;
+  --border-kartu: #ece4d8;
+  --garis: #e2d9cd;
+  --border-input: #cbbfb2;
+  --teks: #231c17;
+  --teks-hover: #3b322c;
+  --teks-sekunder: #5e5249;
+  --foto-kosong: #efe7db;
+  --aksen: #b84a1c;
+  --aksen-hover: #9c3d15;
+  --teks-aksen: #9c3d15;
+  --pil-latar: #f3ded3;
+  --pil-teks: #7a2f0f;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-latar: var(--latar);
+  --color-latar-luar: var(--latar-luar);
+  --color-permukaan: var(--permukaan);
+  --color-kartu: var(--border-kartu);
+  --color-garis: var(--garis);
+  --color-batas-input: var(--border-input);
+  --color-teks: var(--teks);
+  --color-teks-hover: var(--teks-hover);
+  --color-teks-sekunder: var(--teks-sekunder);
+  --color-foto-kosong: var(--foto-kosong);
+  --color-aksen: var(--aksen);
+  --color-aksen-hover: var(--aksen-hover);
+  --color-teks-aksen: var(--teks-aksen);
+  --color-pil: var(--pil-latar);
+  --color-pil-teks: var(--pil-teks);
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-judul: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
 
 :focus-visible {
   outline: 2px solid #1d4ed8;
   outline-offset: 2px;
+}
+
+/* Toko: fokus 3px berwarna aksen. */
+.toko :focus-visible {
+  outline: 3px solid var(--aksen);
+  outline-offset: 2px;
+}
+
+/* Kursor: kontrol yang bisa diklik dan yang dinonaktifkan. */
+button:not(:disabled),
+[role="button"],
+select,
+summary,
+a[href] {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -7,3 +7,13 @@ const rupiah = new Intl.NumberFormat("id-ID", {
 export function formatRupiah(value: number): string {
   return rupiah.format(value);
 }
+
+const tanggalWaktu = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "long",
+  timeStyle: "short",
+  timeZone: "Asia/Jakarta",
+});
+
+export function formatTanggalWaktu(d: Date): string {
+  return `${tanggalWaktu.format(d)} WIB`;
+}

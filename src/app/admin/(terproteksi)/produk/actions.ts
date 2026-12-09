@@ -8,10 +8,9 @@ import { prisma } from "@/lib/db";
 import { type ActionState, formValues, zodFieldErrors } from "@/lib/action-state";
 import { idSchema } from "@/lib/validation/common";
 import { parseProdukForm } from "@/lib/validation/produk";
-import { processFoto, validateFoto } from "@/lib/storage/image";
-import { getStorage } from "@/lib/storage";
+import { hapusFotoBestEffort, uploadFotoJikaAda } from "@/lib/storage/upload";
 
-const FIELDS = ["nama", "categoryId", "harga", "stok", "aktif"];
+const FIELDS = ["nama", "categoryId", "deskripsi", "harga", "stok", "aktif"];
 const NAMA_DUPLIKAT = "Produk dengan nama ini sudah ada di kategori tersebut.";
 const KATEGORI_TIDAK_ADA = "Kategori tidak ditemukan.";
 
@@ -28,34 +27,6 @@ function refresh() {
 
 function isKnown(e: unknown, code: string): e is Prisma.PrismaClientKnownRequestError {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === code;
-}
-
-// Validasi + proses foto bila ada; kembalikan URL setelah upload.
-async function uploadFotoJikaAda(
-  formData: FormData,
-): Promise<{ error: string } | { url: string | null }> {
-  const file = formData.get("foto");
-  if (!(file instanceof File) || file.size === 0) return { url: null };
-  const valid = await validateFoto(file);
-  if (!valid.ok) return { error: valid.message };
-  const processed = await processFoto(valid.buffer);
-  if (!processed.ok) return { error: processed.message };
-  try {
-    const url = await getStorage().put(processed.filename, processed.buffer, processed.contentType);
-    return { url };
-  } catch (e) {
-    console.error("Upload foto produk gagal:", e);
-    return { error: "Foto gagal diunggah. Coba lagi." };
-  }
-}
-
-async function hapusFotoBestEffort(url: string | null | undefined) {
-  if (!url) return;
-  try {
-    await getStorage().remove(url);
-  } catch {
-    // best-effort; file yatim tidak memengaruhi data
-  }
 }
 
 export async function createProduk(_prev: ActionState, formData: FormData): Promise<ActionState> {

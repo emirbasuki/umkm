@@ -23,8 +23,10 @@ function supabaseRemotePatterns(): NonNullable<
 
 const nextConfig: NextConfig = {
   experimental: {
-    // Foto maks. 2 MB + overhead form. 4 MB tetap di bawah batas body 4,5 MB Vercel;
-    // file lebih besar dari 2 MB ditolak ramah di klien dan di server action.
+    // Batas body server action. Foto produk maks. 2 MB (MAX_FOTO_BYTES); logo/banner/QRIS
+    // maks. 4.000.000 byte (MAX_GAMBAR_PENGATURAN_BYTES). "4mb" (= 4 MiB) memberi ruang
+    // untuk overhead multipart dan tetap di bawah batas body 4,5 MB Vercel. File yang
+    // melebihi batas per jenis ditolak ramah di klien dan di server action.
     serverActions: { bodySizeLimit: "4mb" },
   },
   images: {

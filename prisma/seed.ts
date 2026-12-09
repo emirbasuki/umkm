@@ -2,6 +2,7 @@ import { PrismaClient, OrderStatus, Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { generateOrderCode } from "../src/lib/order-code";
+import { slugify } from "../src/lib/slug";
 
 const prisma = new PrismaClient();
 
@@ -19,23 +20,23 @@ const envSchema = z.object({
 
 const CATALOG: Record<
   string,
-  { nama: string; harga: number; stok: number; aktif?: boolean }[]
+  { nama: string; harga: number; stok: number; deskripsi?: string; aktif?: boolean }[]
 > = {
   "Salt Bread": [
-    { nama: "Salt Bread Original", harga: 15000, stok: 20 },
+    { nama: "Salt Bread Original", harga: 15000, stok: 20, deskripsi: "Roti gulung berlapis mentega dengan taburan garam laut." },
     { nama: "Salt Bread Cheese", harga: 20000, stok: 3 },
     { nama: "Salt Bread Garlic", harga: 18000, stok: 12 },
     { nama: "Salt Bread Cokelat", harga: 20000, stok: 8 },
   ],
   "Croissant & Viennoiserie": [
-    { nama: "Butter Croissant", harga: 22000, stok: 15 },
+    { nama: "Butter Croissant", harga: 22000, stok: 15, deskripsi: "Renyah di luar, lembut berlapis di dalam." },
     { nama: "Pain au Chocolat", harga: 25000, stok: 4 },
     { nama: "Almond Croissant", harga: 30000, stok: 6 },
     { nama: "Cromboloni Pistachio", harga: 35000, stok: 2 },
     { nama: "Cromboloni Cokelat", harga: 32000, stok: 10 },
   ],
   "Roti Manis": [
-    { nama: "Cinnamon Roll", harga: 22000, stok: 18 },
+    { nama: "Cinnamon Roll", harga: 22000, stok: 18, deskripsi: "Gulungan kayu manis dengan glaze keju krim." },
     { nama: "Roti Sobek Cokelat Keju", harga: 30000, stok: 7 },
     { nama: "Bomboloni Vanilla", harga: 12000, stok: 0, aktif: false },
   ],
@@ -107,61 +108,44 @@ function pickStatus(ageDays: number): OrderStatus {
 }
 
 async function main() {
+  // ADMIN_EMAIL/ADMIN_PASSWORD hanya dibutuhkan saat belum ada user.
+  const perluAdmin = (await prisma.user.count()) === 0;
   const parsed = envSchema.safeParse(process.env);
-  if (!parsed.success) {
+  if (perluAdmin && !parsed.success) {
     console.error("Env seed tidak valid:");
     for (const issue of parsed.error.issues) {
       console.error(`- ${issue.path.join(".")}: ${issue.message}`);
     }
     process.exit(1);
   }
-  const { ADMIN_EMAIL, ADMIN_PASSWORD } = parsed.data;
+  const { ADMIN_EMAIL, ADMIN_PASSWORD } = parsed.success
+    ? parsed.data
+    : { ADMIN_EMAIL: "", ADMIN_PASSWORD: "" };
 
-  // Admin: password tidak ditimpa bila user sudah ada.
-  await prisma.user.upsert({
-    where: { email: ADMIN_EMAIL },
-    create: {
-      nama: "Admin",
-      email: ADMIN_EMAIL,
-      passwordHash: await bcrypt.hash(ADMIN_PASSWORD, 12),
-    },
-    update: {},
-  });
-
-  // Kategori & produk (tidak menimpa data yang sudah ada).
-  for (const [kategori, produk] of Object.entries(CATALOG)) {
-    const category = await prisma.category.upsert({
-      where: { nama: kategori },
-      create: { nama: kategori },
-      update: {},
+  // Admin hanya dibuat bila belum ada user sama sekali (toko ini satu admin). Email/password
+  // yang kemudian diganti lewat /admin/akun tidak pernah ditimpa atau diduplikasi oleh seed.
+  if ((await prisma.user.count()) === 0) {
+    await prisma.user.create({
+      data: {
+        nama: "Admin",
+        email: ADMIN_EMAIL,
+        passwordHash: await bcrypt.hash(ADMIN_PASSWORD, 12),
+      },
     });
-    for (const p of produk) {
-      const exists = await prisma.product.findFirst({
-        where: { nama: p.nama, categoryId: category.id },
-      });
-      if (!exists) {
-        await prisma.product.create({
-          data: {
-            categoryId: category.id,
-            nama: p.nama,
-            harga: p.harga,
-            stok: p.stok,
-            aktif: p.aktif ?? true,
-            fotoUrl: null,
-          },
-        });
-      }
-    }
+    console.log("Admin awal dibuat.");
+  } else {
+    console.log("Admin sudah ada; seed tidak mengubah akun.");
   }
 
-  // Pesanan contoh.
-  const skipOrders =
-    process.env.NODE_ENV === "production" &&
-    process.env.SEED_SAMPLE_ORDERS !== "true";
-  if (skipOrders) {
-    console.log("Pesanan contoh dilewati (production).");
-  } else if ((await prisma.order.count()) === 0) {
-    await seedOrders();
+  // Data contoh (kategori, produk, pesanan, pengaturan toko) hanya di non-production,
+  // atau di production bila SEED_DEMO="true".
+  const demo = process.env.NODE_ENV !== "production" || process.env.SEED_DEMO === "true";
+  if (demo) {
+    await seedKatalog();
+    if ((await prisma.order.count()) === 0) await seedOrders();
+    await seedPengaturanContoh();
+  } else {
+    console.log("Data contoh dilewati (production tanpa SEED_DEMO=true).");
   }
 
   const [users, categories, products] = await Promise.all([
@@ -180,6 +164,75 @@ async function main() {
   for (const s of ["BARU", "DIPROSES", "SELESAI", "DIBATALKAN"] as const) {
     console.log(`  ${s}: ${perStatus.find((x) => x.status === s)?._count._all ?? 0}`);
   }
+}
+
+// Kategori & produk (tidak menimpa data yang sudah ada).
+async function seedKatalog() {
+  for (const [kategori, produk] of Object.entries(CATALOG)) {
+    const slug = slugify(kategori);
+    const ada = await prisma.category.findMany({
+      where: { OR: [{ nama: kategori }, { slug }] },
+    });
+    let category = ada.find((c) => c.nama === kategori);
+    if (!category) {
+      if (ada.length > 0) {
+        console.warn(
+          `Peringatan: kategori "${kategori}" dilewati karena alamat "${slug}" sudah dipakai kategori "${ada[0].nama}".`,
+        );
+        continue;
+      }
+      category = await prisma.category.create({ data: { nama: kategori, slug } });
+    }
+    for (const p of produk) {
+      const exists = await prisma.product.findFirst({
+        where: { nama: p.nama, categoryId: category.id },
+      });
+      if (!exists) {
+        await prisma.product.create({
+          data: {
+            categoryId: category.id,
+            nama: p.nama,
+            harga: p.harga,
+            deskripsi: p.deskripsi ?? null,
+            stok: p.stok,
+            aktif: p.aktif ?? true,
+            fotoUrl: null,
+          },
+        });
+      }
+    }
+  }
+}
+
+// Pengaturan contoh hanya mengisi baris yang masih kosong; tidak menimpa isian pemilik.
+async function seedPengaturanContoh() {
+  const row = await prisma.pengaturanToko.findUnique({ where: { id: 1 } });
+  const kosong =
+    !row ||
+    [
+      row.namaToko,
+      row.alamatAmbil,
+      row.jamAmbil,
+      row.whatsapp,
+      row.bankNama,
+      row.bankNoRekening,
+      row.bankAtasNama,
+      row.qrisUrl,
+      row.teksSetelahPesan,
+      row.logoUrl,
+      row.bannerUrl,
+    ].every((v) => v === null);
+  if (!kosong) return;
+  const data = {
+    namaToko: "Toko Pastry",
+    alamatAmbil: "Jl. Contoh No. 1, Bogor",
+    jamAmbil: "Setiap hari 08.00 sampai 17.00 WIB",
+    whatsapp: "6281234567890",
+    bankNama: "Bank Contoh",
+    bankNoRekening: "1234567890",
+    bankAtasNama: "Toko Pastry",
+  };
+  await prisma.pengaturanToko.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
 }
 
 async function seedOrders() {

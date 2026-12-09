@@ -7,9 +7,18 @@ import { requireAdmin } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
 import { type ActionState, formValues, zodFieldErrors } from "@/lib/action-state";
 import { idSchema } from "@/lib/validation/common";
+import { slugify } from "@/lib/slug";
 import { kategoriSchema } from "@/lib/validation/kategori";
 
 const NAMA_DUPLIKAT = "Kategori dengan nama ini sudah ada.";
+const SLUG_DUPLIKAT = "Nama ini menghasilkan alamat yang sama dengan kategori lain.";
+
+// P2002 bisa dari kolom nama atau slug; target menentukan pesannya.
+function pesanDuplikat(e: Prisma.PrismaClientKnownRequestError): string {
+  const target = e.meta?.target;
+  const kolom = Array.isArray(target) ? target.join(",") : String(target ?? "");
+  return kolom.includes("slug") ? SLUG_DUPLIKAT : NAMA_DUPLIKAT;
+}
 
 export async function createKategori(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireAdmin();
@@ -18,10 +27,10 @@ export async function createKategori(_prev: ActionState, formData: FormData): Pr
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values };
 
   try {
-    await prisma.category.create({ data: { nama: parsed.data.nama } });
+    await prisma.category.create({ data: { nama: parsed.data.nama, slug: slugify(parsed.data.nama) } });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      return { fieldErrors: { nama: [NAMA_DUPLIKAT] }, values };
+      return { fieldErrors: { nama: [pesanDuplikat(e)] }, values };
     }
     throw e;
   }
@@ -43,10 +52,13 @@ export async function updateKategori(
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values };
 
   try {
-    await prisma.category.update({ where: { id: idParsed.data }, data: { nama: parsed.data.nama } });
+    await prisma.category.update({
+      where: { id: idParsed.data },
+      data: { nama: parsed.data.nama, slug: slugify(parsed.data.nama) },
+    });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError) {
-      if (e.code === "P2002") return { fieldErrors: { nama: [NAMA_DUPLIKAT] }, values };
+      if (e.code === "P2002") return { fieldErrors: { nama: [pesanDuplikat(e)] }, values };
       if (e.code === "P2025") return { message: "Data tidak ditemukan.", values };
     }
     throw e;

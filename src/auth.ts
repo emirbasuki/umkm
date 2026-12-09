@@ -26,6 +26,8 @@ const credentialsSchema = z.object({
   password: z.string().min(1).refine((p) => Buffer.byteLength(p, "utf8") <= 72), // batas bcrypt: 72 byte
 });
 
+// Callback jwt hanya menyalin sub/sv saat login (authConfig). Sengaja tidak ada jalur
+// "update": klien pemegang cookie bisa memicunya lewat POST /api/auth/session.
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   providers: [
@@ -56,7 +58,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!user || !ok) return null;
 
         await resetRateLimit(`login:email:${email}`);
-        return { id: String(user.id), name: user.nama, email: user.email };
+        return { id: String(user.id), name: user.nama, email: user.email, sv: user.sessionVersion };
       },
     }),
   ],
